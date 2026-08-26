@@ -1,0 +1,19 @@
+<resources>
+    <string name="app_name">Mighty Flashlight</string>
+    <string name="title_mighty_flashlight">Mighty Flashlight</string>
+    <string name="btn_flashlight">Фонарик</string>
+    <string name="btn_screen_bulb">Лампочка</string>
+    <string name="state_on">ВКЛ</string>
+    <string name="state_off">ВЫКЛ</string>
+    <string name="strobe_mode">Режим стробоскопа</string>
+    <string name="strobe_frequency">Частота мерцания</string>
+    <string name="strobe_hz">%1$.1f Гц</string>
+    <string name="strobe_speed_label">Скорость вспышек</string>
+    <string name="strobe_desc">Синхронное мерцание для активных источников света</string>
+    <string name="strobe_active">Стробоскоп активен</string>
+    <string name="strobe_inactive">Постоянный свет</string>
+    <string name="bulb_glow_hint">Нажмите на лампочку или кнопку для переключения</string>
+    <string name="camera_permission_required">Требуется разрешение камеры для включения светодиодного фонарика</string>
+    <string name="grant_permission">Разрешить</string>
+    <string name="no_flash_found">Вспышка не обнаружена на данном устройстве</string>
+</resources>
