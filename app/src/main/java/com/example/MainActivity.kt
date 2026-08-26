@@ -10,11 +10,9 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -22,7 +20,6 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -34,24 +31,21 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.FlashlightOn
 import androidx.compose.material.icons.filled.Lightbulb
 import androidx.compose.material.icons.outlined.FlashlightOff
 import androidx.compose.material.icons.outlined.Lightbulb
-import androidx.compose.material3.ripple
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -61,6 +55,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
@@ -81,12 +76,10 @@ import com.example.ui.theme.ElegantBackground
 import com.example.ui.theme.ElegantBorder
 import com.example.ui.theme.ElegantBorderLavender
 import com.example.ui.theme.ElegantContainerPurple
-import com.example.ui.theme.ElegantDeepPurple
 import com.example.ui.theme.ElegantLavender
 import com.example.ui.theme.ElegantLavenderLight
 import com.example.ui.theme.ElegantSurface
 import com.example.ui.theme.ElegantSurfaceCard
-import com.example.ui.theme.ElegantSurfaceVariant
 import com.example.ui.theme.MyApplicationTheme
 import com.example.ui.theme.TextMuted
 import com.example.ui.theme.TextPrimary
@@ -136,7 +129,7 @@ fun FlashlightApp(viewModel: MainViewModel) {
         } else {
             Toast.makeText(
                 context,
-                context.getString(R.string.camera_permission_required),
+                context.getString(R.string.toast_camera_permission_required),
                 Toast.LENGTH_LONG
             ).show()
         }
@@ -150,7 +143,7 @@ fun FlashlightApp(viewModel: MainViewModel) {
         if (!isGranted) {
             Toast.makeText(
                 context,
-                "Для режима «Диско» требуется разрешение на микрофон",
+                context.getString(R.string.toast_mic_permission_required),
                 Toast.LENGTH_SHORT
             ).show()
         }
@@ -230,10 +223,12 @@ fun FlashlightApp(viewModel: MainViewModel) {
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 24.dp, vertical = 6.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
+                    horizontalArrangement = Arrangement.Center,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Column {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
                         Text(
                             text = stringResource(R.string.title_mighty_flashlight),
                             fontSize = 24.sp,
@@ -243,26 +238,13 @@ fun FlashlightApp(viewModel: MainViewModel) {
                         )
                         Spacer(modifier = Modifier.height(2.dp))
                         Text(
-                            text = if (uiState.isFlashlightOn || uiState.isBulbOn) "Питание: Активно" else "Режим ожидания",
+                            text = if (uiState.isFlashlightOn || uiState.isBulbOn) {
+                                stringResource(R.string.power_active)
+                            } else {
+                                stringResource(R.string.power_standby)
+                            },
                             fontSize = 13.sp,
                             color = TextMuted
-                        )
-                    }
-
-                    // Bolt badge icon in header
-                    Box(
-                        modifier = Modifier
-                            .size(40.dp)
-                            .clip(CircleShape)
-                            .background(ElegantSurface)
-                            .border(1.dp, ElegantBorder, CircleShape),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Bolt,
-                            contentDescription = "Power status",
-                            tint = ElegantLavender,
-                            modifier = Modifier.size(20.dp)
                         )
                     }
                 }
@@ -310,7 +292,7 @@ fun FlashlightApp(viewModel: MainViewModel) {
                         Spacer(modifier = Modifier.height(10.dp))
 
                         Text(
-                            text = "Оттенок лампы: ${currentPreset.name}",
+                            text = stringResource(R.string.bulb_shade_prefix, stringResource(currentPreset.nameRes)),
                             fontSize = 13.sp,
                             fontWeight = FontWeight.Medium,
                             color = ElegantLavender
@@ -339,7 +321,7 @@ fun FlashlightApp(viewModel: MainViewModel) {
                                             interactionSource = remember { MutableInteractionSource() },
                                             indication = ripple(bounded = false, radius = 14.dp),
                                             onClick = {
-                                                haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)
+                                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                                 viewModel.selectColorPreset(index)
                                             }
                                         )
@@ -356,7 +338,7 @@ fun FlashlightApp(viewModel: MainViewModel) {
                         .padding(top = 16.dp),
                     shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
                     color = ElegantSurface,
-                    border = androidx.compose.foundation.BorderStroke(1.dp, ElegantBorder)
+                    border = BorderStroke(1.dp, ElegantBorder)
                 ) {
                     Column(
                         modifier = Modifier
@@ -374,7 +356,11 @@ fun FlashlightApp(viewModel: MainViewModel) {
                             // Button 1: Physical Flashlight On/Off
                             PowerSwitchButton(
                                 title = stringResource(R.string.btn_flashlight),
-                                subtitle = if (uiState.isFlashlightOn) "Фонарик горит" else "Фонарик выключен",
+                                subtitle = if (uiState.isFlashlightOn) {
+                                    stringResource(R.string.flash_on_desc)
+                                } else {
+                                    stringResource(R.string.flash_off_desc)
+                                },
                                 isOn = uiState.isFlashlightOn,
                                 activeColor = ElegantLavender,
                                 activeIcon = Icons.Filled.FlashlightOn,
@@ -398,7 +384,11 @@ fun FlashlightApp(viewModel: MainViewModel) {
                             // Button 2: Screen Lightbulb On/Off
                             PowerSwitchButton(
                                 title = stringResource(R.string.btn_screen_bulb),
-                                subtitle = if (uiState.isBulbOn) "Лампочка горит" else "Лампочка выключена",
+                                subtitle = if (uiState.isBulbOn) {
+                                    stringResource(R.string.bulb_on_desc)
+                                } else {
+                                    stringResource(R.string.bulb_off_desc)
+                                },
                                 isOn = uiState.isBulbOn,
                                 activeColor = currentPreset.primaryColor,
                                 activeIcon = Icons.Filled.Lightbulb,
@@ -411,7 +401,7 @@ fun FlashlightApp(viewModel: MainViewModel) {
                             )
                         }
 
-                        // MODE CONTROLLER CARD: Dropdown mode selection with dynamic controls (Свет, Стробоскоп, Диско, Морзе)
+                        // MODE CONTROLLER CARD: Dropdown mode selection with dynamic controls (Свет / Стробоскоп / Диско / Морзе)
                         ModeControllerCard(
                             currentMode = uiState.mode,
                             isAnyLightActive = uiState.isFlashlightOn || uiState.isBulbOn,

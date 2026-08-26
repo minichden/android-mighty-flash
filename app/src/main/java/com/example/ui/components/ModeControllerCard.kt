@@ -1,7 +1,6 @@
 package com.example.ui.components
 
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -56,16 +55,17 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.FlashlightMode
+import com.example.R
 import com.example.ui.theme.AmberGlow
 import com.example.ui.theme.ElegantBorder
 import com.example.ui.theme.ElegantBorderLavender
@@ -114,6 +114,8 @@ fun ModeControllerCard(
         label = "modeCardBorder"
     )
 
+    val currentModeTitle = stringResource(currentMode.titleRes)
+
     Card(
         modifier = modifier
             .fillMaxWidth()
@@ -129,27 +131,18 @@ fun ModeControllerCard(
                 .padding(18.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            // Dropdown Selector Row ("Режим")
+            // Dropdown Selector Row ("Режим / Mode")
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Column {
-                    Text(
-                        text = "Режим работы",
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Medium,
-                        color = TextMuted
-                    )
-                    Spacer(modifier = Modifier.height(2.dp))
-                    Text(
-                        text = currentMode.title,
-                        fontSize = 18.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = TextPrimary
-                    )
-                }
+                Text(
+                    text = stringResource(R.string.mode_working),
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = TextPrimary
+                )
 
                 // Modern Dropdown Trigger Button
                 Box {
@@ -181,14 +174,14 @@ fun ModeControllerCard(
                                 modifier = Modifier.size(18.dp)
                             )
                             Text(
-                                text = currentMode.title,
+                                text = currentModeTitle,
                                 fontSize = 14.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 color = TextPrimary
                             )
                             Icon(
                                 imageVector = Icons.Default.ArrowDropDown,
-                                contentDescription = "Выбор режима",
+                                contentDescription = stringResource(R.string.mode_select_hint),
                                 tint = TextSecondary,
                                 modifier = Modifier.size(20.dp)
                             )
@@ -204,6 +197,7 @@ fun ModeControllerCard(
                             .testTag("mode_dropdown_menu")
                     ) {
                         FlashlightMode.values().forEach { mode ->
+                            val modeTitle = stringResource(mode.titleRes)
                             DropdownMenuItem(
                                 leadingIcon = {
                                     Icon(
@@ -215,7 +209,7 @@ fun ModeControllerCard(
                                 },
                                 text = {
                                     Text(
-                                        text = mode.title,
+                                        text = modeTitle,
                                         color = if (mode == currentMode) ElegantLavender else TextPrimary,
                                         fontWeight = if (mode == currentMode) FontWeight.Bold else FontWeight.Normal,
                                         fontSize = 15.sp
@@ -241,18 +235,15 @@ fun ModeControllerCard(
             ) { mode ->
                 when (mode) {
                     FlashlightMode.LIGHT -> {
-                        // Continuous Light Panel (No extra controls)
                         LightModePanel()
                     }
                     FlashlightMode.STROBE -> {
-                        // Strobe Panel
                         StrobeModePanel(
                             frequencyHz = strobeFrequencyHz,
                             onFrequencyChange = onStrobeFrequencyChange
                         )
                     }
                     FlashlightMode.DISCO -> {
-                        // Disco Panel (Beat reactive with microphone)
                         DiscoModePanel(
                             durationSec = discoDurationSec,
                             onDurationChange = onDiscoDurationChange,
@@ -262,7 +253,6 @@ fun ModeControllerCard(
                         )
                     }
                     FlashlightMode.MORSE -> {
-                        // Morse Code Panel (Custom text and preview)
                         MorseModePanel(
                             morseText = morseText,
                             morseEncoded = morseEncodedText,
@@ -313,7 +303,7 @@ private fun LightModePanel() {
                 )
             }
             Text(
-                text = "Постоянное непрерывное свечение без мерцания",
+                text = stringResource(R.string.mode_light_desc),
                 fontSize = 13.sp,
                 color = TextSecondary,
                 lineHeight = 18.sp
@@ -347,7 +337,7 @@ private fun StrobeModePanel(
                     modifier = Modifier.size(16.dp)
                 )
                 Text(
-                    text = "Частота стробоскопа",
+                    text = stringResource(R.string.mode_strobe_freq_label),
                     fontSize = 13.sp,
                     color = TextSecondary
                 )
@@ -359,7 +349,7 @@ private fun StrobeModePanel(
                 border = BorderStroke(1.dp, ElegantBorderLavender)
             ) {
                 Text(
-                    text = String.format(Locale.getDefault(), "%.1f Гц", frequencyHz),
+                    text = stringResource(R.string.strobe_hz, frequencyHz),
                     fontSize = 13.sp,
                     fontWeight = FontWeight.Bold,
                     fontFamily = FontFamily.Monospace,
@@ -414,7 +404,7 @@ private fun StrobeModePanel(
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
-                            text = "${presetVal.toInt()} Гц",
+                            text = "${presetVal.toInt()} Hz",
                             fontSize = 12.sp,
                             fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
                             color = if (isSelected) ElegantLavenderLight else TextSecondary
@@ -459,13 +449,13 @@ private fun DiscoModePanel(
                     )
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = "Требуется доступ к микрофону",
+                            text = stringResource(R.string.mode_disco_mic_required),
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Bold,
                             color = TextPrimary
                         )
                         Text(
-                            text = "Чтобы улавливать ритм музыки и моргать в такт",
+                            text = stringResource(R.string.mode_disco_mic_desc),
                             fontSize = 11.sp,
                             color = TextMuted
                         )
@@ -478,7 +468,7 @@ private fun DiscoModePanel(
                         modifier = Modifier.testTag("grant_mic_permission_btn")
                     ) {
                         Text(
-                            text = "Разрешить",
+                            text = stringResource(R.string.grant_permission),
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Bold,
                             color = Color.Black
@@ -495,12 +485,12 @@ private fun DiscoModePanel(
             ) {
                 Icon(
                     imageVector = Icons.Default.Mic,
-                    contentDescription = "Микрофон активен",
+                    contentDescription = stringResource(R.string.mode_disco_mic_active),
                     tint = ElegantLavender,
                     modifier = Modifier.size(16.dp)
                 )
                 Text(
-                    text = "Чувствительность к биту",
+                    text = stringResource(R.string.mode_disco_mic_sensitivity),
                     fontSize = 12.sp,
                     color = TextSecondary
                 )
@@ -534,7 +524,7 @@ private fun DiscoModePanel(
                     modifier = Modifier.size(16.dp)
                 )
                 Text(
-                    text = "Длительность вспышки",
+                    text = stringResource(R.string.mode_disco_duration_label),
                     fontSize = 13.sp,
                     color = TextSecondary
                 )
@@ -546,7 +536,7 @@ private fun DiscoModePanel(
                 border = BorderStroke(1.dp, ElegantBorderLavender)
             ) {
                 Text(
-                    text = String.format(Locale.getDefault(), "%.2f сек", durationSec),
+                    text = String.format(Locale.getDefault(), "%.2f s", durationSec),
                     fontSize = 13.sp,
                     fontWeight = FontWeight.Bold,
                     fontFamily = FontFamily.Monospace,
@@ -599,7 +589,7 @@ private fun DiscoModePanel(
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
-                            text = "${String.format(Locale.getDefault(), "%.2f", presetVal)} с",
+                            text = "${String.format(Locale.getDefault(), "%.2f", presetVal)} s",
                             fontSize = 12.sp,
                             fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
                             color = if (isSelected) ElegantLavenderLight else TextSecondary
@@ -626,8 +616,8 @@ private fun MorseModePanel(
         OutlinedTextField(
             value = morseText,
             onValueChange = { onTextChange(it) },
-            label = { Text("Текст для передачи") },
-            placeholder = { Text("SOS") },
+            label = { Text(stringResource(R.string.mode_morse_input_label)) },
+            placeholder = { Text(stringResource(R.string.mode_morse_input_hint)) },
             singleLine = true,
             modifier = Modifier
                 .fillMaxWidth()
@@ -683,7 +673,7 @@ private fun MorseModePanel(
         ) {
             Column(modifier = Modifier.padding(12.dp)) {
                 Text(
-                    text = "Код Морзе:",
+                    text = stringResource(R.string.mode_morse_code_label),
                     fontSize = 11.sp,
                     color = TextMuted,
                     fontWeight = FontWeight.Medium

@@ -16,7 +16,7 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
 data class BulbColorPreset(
-    val name: String,
+    val nameRes: Int,
     val primaryColor: Color,
     val glowColor: Color,
     val coreColor: Color
@@ -24,42 +24,42 @@ data class BulbColorPreset(
 
 val BulbPresets = listOf(
     BulbColorPreset(
-        name = "Теплый янтарь",
+        nameRes = R.string.preset_warm_amber,
         primaryColor = Color(0xFFFFB703),
         glowColor = Color(0xFFFF9E00),
         coreColor = Color(0xFFFFFBEA)
     ),
     BulbColorPreset(
-        name = "Дневной белый",
+        nameRes = R.string.preset_daylight_white,
         primaryColor = Color(0xFFE2E8F0),
         glowColor = Color(0xFF94A3B8),
         coreColor = Color(0xFFFFFFFF)
     ),
     BulbColorPreset(
-        name = "Неоновый циан",
+        nameRes = R.string.preset_neon_cyan,
         primaryColor = Color(0xFF00E5FF),
         glowColor = Color(0xFF00B4D8),
         coreColor = Color(0xFFE0F7FA)
     ),
     BulbColorPreset(
-        name = "Сигнальный красный",
+        nameRes = R.string.preset_signal_red,
         primaryColor = Color(0xFFFF3366),
         glowColor = Color(0xFFD90429),
         coreColor = Color(0xFFFFE5EC)
     ),
     BulbColorPreset(
-        name = "Изумрудный",
+        nameRes = R.string.preset_emerald_green,
         primaryColor = Color(0xFF10B981),
         glowColor = Color(0xFF059669),
         coreColor = Color(0xFFECFDF5)
     )
 )
 
-enum class FlashlightMode(val title: String) {
-    LIGHT("Свет"),
-    STROBE("Стробоскоп"),
-    DISCO("Диско"),
-    MORSE("Морзе")
+enum class FlashlightMode(val titleRes: Int) {
+    LIGHT(R.string.mode_light),
+    STROBE(R.string.mode_strobe),
+    DISCO(R.string.mode_disco),
+    MORSE(R.string.mode_morse)
 }
 
 data class FlashlightUiState(
