@@ -4,7 +4,8 @@ import android.app.Application
 import androidx.compose.ui.graphics.Color
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
-import com.example.ui.theme.AmberGlow
+import com.example.util.AudioBeatDetector
+import com.example.util.MorseCodeHelper
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -54,16 +55,32 @@ val BulbPresets = listOf(
     )
 )
 
+enum class FlashlightMode(val title: String) {
+    LIGHT("Свет"),
+    STROBE("Стробоскоп"),
+    DISCO("Диско"),
+    MORSE("Морзе")
+}
+
 data class FlashlightUiState(
+    val mode: FlashlightMode = FlashlightMode.LIGHT,
     val isFlashlightOn: Boolean = false,
     val isBulbOn: Boolean = false,
-    val isStrobeOn: Boolean = false,
-    val strobeFrequencyHz: Float = 5.0f,
     val isFlashHardwareAvailable: Boolean = true,
-    // Real-time rendering states (handles strobe blinking)
+    // Real-time rendering states
     val isBulbVisuallyLit: Boolean = false,
     val isFlashVisuallyLit: Boolean = false,
-    val selectedColorPresetIndex: Int = 0
+    val selectedColorPresetIndex: Int = 0,
+    // Strobe parameters
+    val strobeFrequencyHz: Float = 5.0f,
+    // Disco parameters (0.01s - 0.50s)
+    val discoDurationSec: Float = 0.08f,
+    val discoAudioLevel: Float = 0f,
+    val hasAudioPermission: Boolean = false,
+    // Morse parameters
+    val morseText: String = "SOS",
+    val morseEncodedText: String = "... --- ...",
+    val currentMorseIndex: Int = -1
 )
 
 class MainViewModel(application: Application) : AndroidViewModel(application) {
@@ -72,15 +89,31 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     private val _uiState = MutableStateFlow(
         FlashlightUiState(
-            isFlashHardwareAvailable = flashlightManager.isFlashAvailable
+            isFlashHardwareAvailable = flashlightManager.isFlashAvailable,
+            morseEncodedText = MorseCodeHelper.encodeToMorse("SOS")
         )
     )
     val uiState: StateFlow<FlashlightUiState> = _uiState.asStateFlow()
 
-    private var strobeJob: Job? = null
+    private var activeModeJob: Job? = null
+    private var discoFlashJob: Job? = null
+
+    private val audioBeatDetector = AudioBeatDetector(
+        onBeatDetected = {
+            onAudioBeat()
+        },
+        onAudioLevelChanged = { level ->
+            _uiState.update { it.copy(discoAudioLevel = level) }
+        }
+    )
 
     init {
         _uiState.update { it.copy(isFlashHardwareAvailable = flashlightManager.isFlashAvailable) }
+    }
+
+    fun setMode(mode: FlashlightMode) {
+        _uiState.update { it.copy(mode = mode) }
+        syncLightStates()
     }
 
     fun toggleFlashlight() {
@@ -95,17 +128,32 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         syncLightStates()
     }
 
-    fun toggleStrobe() {
-        val newState = !_uiState.value.isStrobeOn
-        _uiState.update { it.copy(isStrobeOn = newState) }
-        syncLightStates()
-    }
-
     fun setStrobeFrequency(frequencyHz: Float) {
         val clamped = frequencyHz.coerceIn(1.0f, 25.0f)
         _uiState.update { it.copy(strobeFrequencyHz = clamped) }
-        if (_uiState.value.isStrobeOn) {
-            restartStrobeLoop()
+        if (_uiState.value.mode == FlashlightMode.STROBE && isAnyLightActive()) {
+            restartCurrentMode()
+        }
+    }
+
+    fun setDiscoDuration(durationSec: Float) {
+        val clamped = durationSec.coerceIn(0.01f, 0.50f)
+        _uiState.update { it.copy(discoDurationSec = clamped) }
+    }
+
+    fun setAudioPermissionGranted(granted: Boolean) {
+        _uiState.update { it.copy(hasAudioPermission = granted) }
+        if (_uiState.value.mode == FlashlightMode.DISCO && isAnyLightActive()) {
+            syncLightStates()
+        }
+    }
+
+    fun setMorseText(text: String) {
+        val filtered = text.take(60)
+        val encoded = MorseCodeHelper.encodeToMorse(filtered)
+        _uiState.update { it.copy(morseText = filtered, morseEncodedText = encoded) }
+        if (_uiState.value.mode == FlashlightMode.MORSE && isAnyLightActive()) {
+            restartCurrentMode()
         }
     }
 
@@ -120,43 +168,66 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         _uiState.update { it.copy(isFlashHardwareAvailable = available) }
     }
 
+    private fun isAnyLightActive(): Boolean {
+        return _uiState.value.isFlashlightOn || _uiState.value.isBulbOn
+    }
+
     private fun syncLightStates() {
         val state = _uiState.value
-        if (state.isStrobeOn && (state.isFlashlightOn || state.isBulbOn)) {
-            restartStrobeLoop()
-        } else {
-            stopStrobeLoop()
-            // Steady state
-            val torchState = state.isFlashlightOn
-            val bulbState = state.isBulbOn
-            flashlightManager.setTorch(torchState)
+        stopAllModes()
+
+        if (!isAnyLightActive()) {
+            // Turn everything off
+            flashlightManager.setTorch(false)
             _uiState.update {
                 it.copy(
-                    isFlashVisuallyLit = torchState,
-                    isBulbVisuallyLit = bulbState
+                    isFlashVisuallyLit = false,
+                    isBulbVisuallyLit = false,
+                    currentMorseIndex = -1
                 )
+            }
+            return
+        }
+
+        when (state.mode) {
+            FlashlightMode.LIGHT -> {
+                flashlightManager.setTorch(state.isFlashlightOn)
+                _uiState.update {
+                    it.copy(
+                        isFlashVisuallyLit = state.isFlashlightOn,
+                        isBulbVisuallyLit = state.isBulbOn
+                    )
+                }
+            }
+            FlashlightMode.STROBE -> {
+                startStrobeMode()
+            }
+            FlashlightMode.DISCO -> {
+                startDiscoMode()
+            }
+            FlashlightMode.MORSE -> {
+                startMorseMode()
             }
         }
     }
 
-    private fun restartStrobeLoop() {
-        strobeJob?.cancel()
-        strobeJob = viewModelScope.launch {
+    private fun restartCurrentMode() {
+        syncLightStates()
+    }
+
+    private fun startStrobeMode() {
+        activeModeJob = viewModelScope.launch {
             while (isActive) {
                 val state = _uiState.value
-                if (!state.isStrobeOn || (!state.isFlashlightOn && !state.isBulbOn)) {
-                    break
-                }
+                if (state.mode != FlashlightMode.STROBE || !isAnyLightActive()) break
 
                 val freq = state.strobeFrequencyHz.coerceIn(1.0f, 25.0f)
                 val periodMs = (1000f / freq).toLong()
-                val onDurationMs = (periodMs / 2).coerceAtLeast(20L)
-                val offDurationMs = (periodMs - onDurationMs).coerceAtLeast(20L)
+                val onDurationMs = (periodMs / 2).coerceAtLeast(15L)
+                val offDurationMs = (periodMs - onDurationMs).coerceAtLeast(15L)
 
                 // 1. ON phase
-                if (state.isFlashlightOn) {
-                    flashlightManager.setTorch(true)
-                }
+                if (state.isFlashlightOn) flashlightManager.setTorch(true)
                 _uiState.update {
                     it.copy(
                         isFlashVisuallyLit = state.isFlashlightOn,
@@ -166,9 +237,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 delay(onDurationMs)
 
                 // 2. OFF phase
-                if (state.isFlashlightOn) {
-                    flashlightManager.setTorch(false)
-                }
+                if (state.isFlashlightOn) flashlightManager.setTorch(false)
                 _uiState.update {
                     it.copy(
                         isFlashVisuallyLit = false,
@@ -177,42 +246,127 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 }
                 delay(offDurationMs)
             }
-
-            // Restore steady state on loop exit
-            val finalState = _uiState.value
-            if (!finalState.isStrobeOn) {
-                flashlightManager.setTorch(finalState.isFlashlightOn)
-                _uiState.update {
-                    it.copy(
-                        isFlashVisuallyLit = finalState.isFlashlightOn,
-                        isBulbVisuallyLit = finalState.isBulbOn
-                    )
-                }
-            } else {
-                flashlightManager.setTorch(false)
-                _uiState.update {
-                    it.copy(
-                        isFlashVisuallyLit = false,
-                        isBulbVisuallyLit = false
-                    )
-                }
-            }
         }
     }
 
-    private fun stopStrobeLoop() {
-        strobeJob?.cancel()
-        strobeJob = null
-    }
-
-    fun onPause() {
-        // Safe turn off when activity goes to background to prevent accidental battery drain
-        flashlightManager.turnOff()
-        stopStrobeLoop()
+    private fun startDiscoMode() {
+        // Prepare initial dark state waiting for sound beat
+        flashlightManager.setTorch(false)
         _uiState.update {
             it.copy(
                 isFlashVisuallyLit = false,
                 isBulbVisuallyLit = false
+            )
+        }
+        if (_uiState.value.hasAudioPermission) {
+            audioBeatDetector.start(viewModelScope)
+        }
+    }
+
+    private fun onAudioBeat() {
+        val state = _uiState.value
+        if (state.mode != FlashlightMode.DISCO || !isAnyLightActive()) return
+
+        val durationMs = (state.discoDurationSec * 1000L).toLong().coerceIn(10L, 500L)
+
+        discoFlashJob?.cancel()
+        discoFlashJob = viewModelScope.launch {
+            if (state.isFlashlightOn) flashlightManager.setTorch(true)
+            _uiState.update {
+                it.copy(
+                    isFlashVisuallyLit = state.isFlashlightOn,
+                    isBulbVisuallyLit = state.isBulbOn
+                )
+            }
+
+            delay(durationMs)
+
+            if (state.isFlashlightOn) flashlightManager.setTorch(false)
+            _uiState.update {
+                it.copy(
+                    isFlashVisuallyLit = false,
+                    isBulbVisuallyLit = false
+                )
+            }
+        }
+    }
+
+    private fun startMorseMode() {
+        activeModeJob = viewModelScope.launch {
+            val unitTimeMs = 140L // Standard Morse base dot duration
+
+            while (isActive) {
+                val state = _uiState.value
+                if (state.mode != FlashlightMode.MORSE || !isAnyLightActive()) break
+
+                val text = state.morseText.ifEmpty { "SOS" }.uppercase()
+
+                for ((charIndex, char) in text.withIndex()) {
+                    if (!isActive || !isAnyLightActive()) break
+
+                    _uiState.update { it.copy(currentMorseIndex = charIndex) }
+
+                    if (char == ' ') {
+                        // Word gap (7 units minus intra-char space)
+                        delay(unitTimeMs * 4)
+                        continue
+                    }
+
+                    val morseSymbols = MorseCodeHelper.getMorseForChar(char) ?: continue
+
+                    for (symbol in morseSymbols) {
+                        if (!isActive || !isAnyLightActive()) break
+
+                        val onDurationMs = if (symbol == '-') unitTimeMs * 3 else unitTimeMs
+
+                        // FLASH ON
+                        if (state.isFlashlightOn) flashlightManager.setTorch(true)
+                        _uiState.update {
+                            it.copy(
+                                isFlashVisuallyLit = state.isFlashlightOn,
+                                isBulbVisuallyLit = state.isBulbOn
+                            )
+                        }
+                        delay(onDurationMs)
+
+                        // FLASH OFF (intra-character symbol space = 1 unit)
+                        if (state.isFlashlightOn) flashlightManager.setTorch(false)
+                        _uiState.update {
+                            it.copy(
+                                isFlashVisuallyLit = false,
+                                isBulbVisuallyLit = false
+                            )
+                        }
+                        delay(unitTimeMs)
+                    }
+
+                    // Character gap = 3 units (1 unit already spent after last symbol)
+                    delay(unitTimeMs * 2)
+                }
+
+                // Pause before repeating message loop
+                _uiState.update { it.copy(currentMorseIndex = -1) }
+                delay(unitTimeMs * 7)
+            }
+        }
+    }
+
+    private fun stopAllModes() {
+        activeModeJob?.cancel()
+        activeModeJob = null
+        discoFlashJob?.cancel()
+        discoFlashJob = null
+        audioBeatDetector.stop()
+    }
+
+    fun onPause() {
+        flashlightManager.turnOff()
+        stopAllModes()
+        _uiState.update {
+            it.copy(
+                isFlashVisuallyLit = false,
+                isBulbVisuallyLit = false,
+                currentMorseIndex = -1
             )
         }
     }
@@ -224,6 +378,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     override fun onCleared() {
         super.onCleared()
         flashlightManager.turnOff()
-        stopStrobeLoop()
+        stopAllModes()
     }
 }

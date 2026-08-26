@@ -1,6 +1,6 @@
 {
   "name": "Mighty Flashlight",
-  "description": "Powerful flashlight and glowing screen bulb app with adjustable strobe flicker frequency.",
+  "description": "Powerful flashlight and glowing screen bulb app with Strobe, Disco beat detection, and Morse code transmission modes.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

@@ -74,8 +74,8 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.ui.components.LightBulbView
+import com.example.ui.components.ModeControllerCard
 import com.example.ui.components.PowerSwitchButton
-import com.example.ui.components.StrobeControllerCard
 import com.example.ui.theme.AmberGlow
 import com.example.ui.theme.ElegantBackground
 import com.example.ui.theme.ElegantBorder
@@ -142,12 +142,39 @@ fun FlashlightApp(viewModel: MainViewModel) {
         }
     }
 
-    // Lifecycle observer for safe flashlight shutdown
+    // Microphone permission request launcher for Disco mode
+    val audioPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { isGranted ->
+        viewModel.setAudioPermissionGranted(isGranted)
+        if (!isGranted) {
+            Toast.makeText(
+                context,
+                "Для режима «Диско» требуется разрешение на микрофон",
+                Toast.LENGTH_SHORT
+            ).show()
+        }
+    }
+
+    // Lifecycle observer for safe flashlight shutdown and permission sync
     DisposableEffect(lifecycleOwner) {
+        val hasMicPermission = ContextCompat.checkSelfPermission(
+            context,
+            Manifest.permission.RECORD_AUDIO
+        ) == PackageManager.PERMISSION_GRANTED
+        viewModel.setAudioPermissionGranted(hasMicPermission)
+
         val observer = LifecycleEventObserver { _, event ->
             when (event) {
                 Lifecycle.Event.ON_PAUSE -> viewModel.onPause()
-                Lifecycle.Event.ON_RESUME -> viewModel.onResume()
+                Lifecycle.Event.ON_RESUME -> {
+                    val currentMicPermission = ContextCompat.checkSelfPermission(
+                        context,
+                        Manifest.permission.RECORD_AUDIO
+                    ) == PackageManager.PERMISSION_GRANTED
+                    viewModel.setAudioPermissionGranted(currentMicPermission)
+                    viewModel.onResume()
+                }
                 else -> {}
             }
         }
@@ -384,16 +411,34 @@ fun FlashlightApp(viewModel: MainViewModel) {
                             )
                         }
 
-                        // STROBE CONTROLLER CARD with interactive smooth slider & frequency tuning
-                        StrobeControllerCard(
-                            isStrobeOn = uiState.isStrobeOn,
-                            frequencyHz = uiState.strobeFrequencyHz,
+                        // MODE CONTROLLER CARD: Dropdown mode selection with dynamic controls (Свет, Стробоскоп, Диско, Морзе)
+                        ModeControllerCard(
+                            currentMode = uiState.mode,
                             isAnyLightActive = uiState.isFlashlightOn || uiState.isBulbOn,
-                            onToggleStrobe = {
-                                viewModel.toggleStrobe()
+                            onSelectMode = { newMode ->
+                                viewModel.setMode(newMode)
+                                if (newMode == FlashlightMode.DISCO && !uiState.hasAudioPermission) {
+                                    audioPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                                }
                             },
-                            onFrequencyChange = { newFreq ->
+                            strobeFrequencyHz = uiState.strobeFrequencyHz,
+                            onStrobeFrequencyChange = { newFreq ->
                                 viewModel.setStrobeFrequency(newFreq)
+                            },
+                            discoDurationSec = uiState.discoDurationSec,
+                            onDiscoDurationChange = { newDur ->
+                                viewModel.setDiscoDuration(newDur)
+                            },
+                            discoAudioLevel = uiState.discoAudioLevel,
+                            hasAudioPermission = uiState.hasAudioPermission,
+                            onRequestAudioPermission = {
+                                audioPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                            },
+                            morseText = uiState.morseText,
+                            morseEncodedText = uiState.morseEncodedText,
+                            currentMorseIndex = uiState.currentMorseIndex,
+                            onMorseTextChange = { newText ->
+                                viewModel.setMorseText(newText)
                             }
                         )
                     }
