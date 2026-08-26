@@ -1,4 +1,4 @@
-name: Build and Release APK
+name: Build Android APK
 
 on:
   push:
@@ -9,11 +9,11 @@ on:
 
 jobs:
   build:
-    name: Build Android APK
+    name: Build APK
     runs-on: ubuntu-latest
 
     steps:
-      - name: Checkout repository
+      - name: Checkout Code
         uses: actions/checkout@v4
 
       - name: Set up JDK 17
@@ -23,23 +23,21 @@ jobs:
           java-version: '17'
 
       - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@v3
+        uses: gradle/actions/setup-gradle@v4
 
-      - name: Grant execute permission for gradlew
+      - name: Generate Gradle Wrapper if missing
         run: |
-          if [ -f "./gradlew" ]; then
-            chmod +x ./gradlew
-          else
+          if [ ! -f "./gradlew" ]; then
             gradle wrapper
-            chmod +x ./gradlew
           fi
+          chmod +x ./gradlew
 
       - name: Build Debug APK
-        run: ./gradlew assembleDebug --no-daemon
+        run: ./gradlew assembleDebug --no-daemon --stacktrace
 
-      - name: Upload Debug APK Artifact
+      - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: Mighty-Flashlight-Debug-APK
+          name: Mighty-Flashlight-APK
           path: app/build/outputs/apk/debug/*.apk
           retention-days: 30
